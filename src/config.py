@@ -1,29 +1,35 @@
-"""Spoločné nastavenia projektu (cesty, modely, parametre vyhľadávania)."""
-import os
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent          
 ONTOLOGY_FILE = ROOT / "ontology" / "cukraren.owl"
 SYNONYMS_FILE = ROOT / "ontology" / "synonyms.json"
 LABELS_SK_FILE = ROOT / "ontology" / "labels_sk.json"
-DOCS_DIR = ROOT / "data" / "pdfs"          
-PDF_DIR = DOCS_DIR                          
-DOC_TYPES = ("*.pdf", "*.docx", "*.txt")
-
-OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
-LLM_MODEL = os.environ.get("LLM_MODEL", "qwen3:4b-instruct")
-# bge-m3 je viacjazyčný (SK + EN) 
-EMBED_MODEL = os.environ.get("EMBED_MODEL", "bge-m3")
+DOCS_DIR = ROOT / "data" / "pdfs"
+INDEX_DIR = ROOT / "data" / "index"
+TESSDATA_DIR = ROOT / "tools" / "tessdata"             # text z image
 
 
-INDEX_ROOT = ROOT / "data" / "index"
-INDEX_DIR = INDEX_ROOT / EMBED_MODEL.replace(":", "_").replace("/", "_")
+OLLAMA_URL = "http://127.0.0.1:11434"
+LLM_MODEL = "hf.co/google/gemma-4-12B-it-qat-q4_0-gguf:latest"    
+LLM_NAME = "Gemma 4 12B"                                         
+EMBED_MODEL = "bge-m3"                                            # vyhľadávanie podľa významu
 
-CHUNK_SIZE = 800      # znakov na jeden chunk
-CHUNK_OVERLAP = 150   # prekryv medzi chunkmi
+# generovanie odpovede
+NUM_CTX = 8192            # veľkosť kontextového okna
+NUM_PREDICT = 600         # maximálna dĺžka odpovede v tokenoch
+TEMPERATURE = 0.1         # náhodnosť odpovede
+KEEP_ALIVE = "10m"        # ako dlho ostane model v pamäti po poslednej otázke
 
-# --- vyhľadávanie (hybridné: vektor + BM25 + ontológia, spojené cez Reciprocal Rank Fusion)
-TOP_K = 4             # koľko chunkov ide do promptu
-CANDIDATES = 30       # koľko najlepších kandidátov z každého zoznamu vstupuje do RRF
-RRF_K = 60            # konštanta RRF
-MIN_SIM = 0.35        # chunk s nižšou kosínusovou podobnosťou a bez zhody kľúčových slov sa zahodí
+# webová aplikácia
+PORT = 8010
+
+# delenie dokumentov
+CHUNK_SIZE = 800          # znakov na jeden chunk
+CHUNK_OVERLAP = 150       # prekryv medzi chunkmi
+
+# hybridné vyhľadávanie (vektor + BM25)
+TOP_K = 5                 # koľko chunkov ide do promptu
+CANDIDATES = 30           # koľko najlepších kandidátov z každého zoznamu vstupuje do RRF
+RRF_K = 60                # konštanta RRF
+BM25_WEIGHT = 0.3         # váha poradia podľa kľúčových slov (vektorové poradie má váhu 1)
+MIN_SIM = 0.35            # chunk s nižšou podobnosťou a bez zhody kľúčových slov sa zahodí

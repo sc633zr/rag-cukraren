@@ -1,36 +1,53 @@
-"""RAG Cukráreň – webová aplikácia (FastAPI backend + web/index.html frontend).
-Spustenie:  .venv\\Scripts\\python server.py   ->  http://localhost:8000
-"""
-from __future__ import annotations
-
 import json
+import os
 import queue
-import re
 import sys
 import threading
 import time
+import webbrowser
 from collections import Counter
+from contextlib import asynccontextmanager 
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+VENV_PYTHON = ROOT / ".venv" / "bin" / "python"
+
+if __name__ == "__main__" and VENV_PYTHON.exists() and Path(sys.prefix).resolve() != ROOT / ".venv":
+    os.execv(VENV_PYTHON, [str(VENV_PYTHON), str(ROOT / "server.py")])
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
-from config import DOCS_DIR, EMBED_MODEL, LLM_MODEL, TOP_K 
-from ingest import list_rows_for, list_documents 
-from llm import chat, ollama_status  
-from rag import RAG  
+from config import EMBED_MODEL, LLM_MODEL, LLM_NAME, PORT
+import ollama_server
+from ingest import list_documents
+from llm import chat, ollama_status, warm_up
+from rag import RAG
 
-app = FastAPI(title="RAG Cukráreň")
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """Spolu so serverom sa spustí aj zastaví Ollama."""
+    ollama = ollama_server.start()
+    threading.Thread(target=warm_up, daemon=True).start()
+    url = f"http://localhost:{PORT}"
+    print(f"RAG Cukráreň beží na {url} ", flush=True)
+    threading.Timer(1.0, webbrowser.open, [url]).start()    # otvorí stránku v prehliadači
+    try:
+        yield
+    finally:
+        ollama_server.stop(ollama)
+
+
+app = FastAPI(title="RAG Cukráreň", lifespan=lifespan)
 app.mount("/vendor", StaticFiles(directory=ROOT / "web" / "vendor"), name="vendor")
 
 rag = RAG()
-llm_lock = threading.Lock()   
+llm_lock = threading.Lock()
 
-SUGGESTED = [ 
+SUGGESTED = [
     "Čo máte v ponuke?",
     "Koľko stojí tiramisu?",
     "Z čoho je tiramisu?",
@@ -42,56 +59,6 @@ SUGGESTED = [
 ]
 
 
-PREFIX = ("PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\n"
-          "PREFIX owl: <http://www.w3.org/2002/07/owl#>\n"
-          "PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>\n")
-SPARQL_PRESETS = [
-    {"id": "ceny", "title": "Ceny produktov", "icon": "💶",
-     "query": """SELECT ?produkt ?nazov ?cena ?hmotnost WHERE {
-  ?i ?pc ?cena . ?pc rdfs:label "hasPrice" . ?i rdfs:label ?produkt .
-  OPTIONAL { ?i ?pn ?nazov . ?pn rdfs:label "hasName" }
-  OPTIONAL { ?i ?pw ?hmotnost . ?pw rdfs:label "hasWeight" }
-} ORDER BY DESC(?cena)"""},
-    {"id": "kto", "title": "Kto pripravuje produkty", "icon": "👩‍🍳",
-     "query": """SELECT ?produkt ?pripravil WHERE {
-  ?i ?p ?c . ?p rdfs:label "preparedBy" . ?i rdfs:label ?produkt . ?c rdfs:label ?pripravil .
-}"""},
-    {"id": "suroviny", "title": "Suroviny podľa ontológie", "icon": "🥚",
-     "query": """SELECT ?trieda ?surovina WHERE {
-  ?c rdfs:subClassOf|owl:equivalentClass/owl:intersectionOf/rdf:rest*/rdf:first ?r .
-  ?r owl:onProperty ?p ; owl:someValuesFrom ?s . ?p rdfs:label "hasIngredient" .
-  ?c rdfs:label ?trieda . ?s rdfs:label ?surovina .
-} ORDER BY ?trieda"""},
-    {"id": "sortiment", "title": "Sortiment (kategórie → produkty)", "icon": "🍰",
-     "query": """SELECT ?kategoria ?produkt WHERE {
-  ?k rdfs:subClassOf ?prod . ?prod rdfs:label "Product" .
-  ?p rdfs:subClassOf ?k . ?k rdfs:label ?kategoria . ?p rdfs:label ?produkt .
-} ORDER BY ?kategoria ?produkt"""},
-    {"id": "zamestnanci", "title": "Zamestnanci", "icon": "🧑‍💼",
-     "query": """SELECT ?rola ?osoba WHERE {
-  ?c rdfs:subClassOf ?e . ?e rdfs:label "Employee" . ?c rdfs:label ?rola .
-  OPTIONAL { ?i a ?c . ?i rdfs:label ?osoba }
-}"""},
-    {"id": "objednavky", "title": "Objednávky", "icon": "🧾",
-     "query": """SELECT ?objednavka ?zakaznik ?produkt ?platba ?spracoval WHERE {
-  ?o ?p1 ?z . ?p1 rdfs:label "hasCustomer" . ?o rdfs:label ?objednavka . ?z rdfs:label ?zakaznik .
-  OPTIONAL { ?o ?p2 ?x . ?p2 rdfs:label "containsProduct" . ?x rdfs:label ?produkt }
-  OPTIONAL { ?o ?p3 ?y . ?p3 rdfs:label "hasPaymentMethod" . ?y rdfs:label ?platba }
-  OPTIONAL { ?o ?p4 ?w . ?p4 rdfs:label "processedBy" . ?w rdfs:label ?spracoval }
-}"""},
-]
-
-
-def run_sparql(query: str) -> dict:
-    q = query.strip()
-    if not re.match(r"^(PREFIX[^\n]*\n\s*)*SELECT\b", q, re.IGNORECASE):
-        raise HTTPException(400, "Povolené sú len dotazy SELECT.")
-    t0 = time.perf_counter()
-    res = rag.onto.rdf.query(PREFIX + q)
-    rows = [[("" if v is None else str(v)) for v in row] for row in res]
-    return {"vars": [str(v) for v in res.vars], "rows": rows, "ms": round((time.perf_counter() - t0) * 1000, 1)}
-
-
 def concept_docs(concept: str, limit: int = 3) -> list[dict]:
     hits = [c for c in rag.chunks if concept in c["concepts"]]
     per_doc = Counter(c["source"] for c in hits)
@@ -99,9 +66,8 @@ def concept_docs(concept: str, limit: int = 3) -> list[dict]:
              "sample": next(c for c in hits if c["source"] == s)["text"][:260]} for s, n in per_doc.most_common(limit)]
 
 
-def sse(event: str, data) -> str:
+def sse(event: str, data) -> str:    # odosielanie správ zo servera
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
-
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -112,36 +78,21 @@ def index():
 @app.get("/api/info")
 def info():
     ok, models = ollama_status()
-    docs = list_documents()
-    return {"ollama": ok, "models": models, "llm": LLM_MODEL, "embed": rag.embed_model,
+    return {"ollama": ok, "llm": LLM_NAME,
             "llm_ready": any(m.startswith(LLM_MODEL) for m in models),
-            "embed_ready": any(m.startswith(rag.embed_model) for m in models),
-            "n_docs": len(docs), "n_chunks": len(rag.chunks),
-            "n_nodes": rag.onto.graph.number_of_nodes(), "n_edges": rag.onto.graph.number_of_edges(),
-            "n_facts": len({f for fs in rag.onto.facts.values() for f in fs}),
-            "suggested": SUGGESTED, "top_k": TOP_K}
+            "embed_ready": any(m.startswith(EMBED_MODEL) for m in models),
+            "suggested": SUGGESTED}
 
 
 @app.get("/api/menu")
 def menu():
-    """Ponuka cukrárne = produkty s cenou v ontológii (+ hmotnosť, zloženie, kto ich pripravuje)."""
-    g, sk = rag.onto.graph, rag.onto.labels_sk
+    """Ponuka cukrárne = produkty s cenou v ontológii (+ hmotnosť a zloženie)."""
     out = []
-    for n, d in g.nodes(data=True):
-        data = d.get("data", {})
-        if "hasPrice" not in data:
-            continue
-        edges = [(e["label"], v) for _, v, e in g.out_edges(n, data=True)]
-        cls = next((v for lab, v in edges if lab == "instance of"), None)
-        ingr = [v for _, v, e in g.out_edges(cls, data=True) if e["label"] == "hasIngredient"] if cls else []
-        parents = {p for i in ingr for _, p, e in g.out_edges(i, data=True) if e.get("kind") == "subclass"}
-        ingr = [i for i in dict.fromkeys(ingr) if i not in parents]  # "mliečny výrobok" vynechať, ak je tam mascarpone
-        out.append({"name": sk.get(cls, data.get("hasName", n)) if cls else data.get("hasName", n),
-                    "price": float(data["hasPrice"]), "weight": data.get("hasWeight"),
-                    "ingredients": [sk.get(i, i) for i in ingr],
-                    "chef": next((v for lab, v in edges if lab == "preparedBy"), None),
-                   
-                    "has_allergens": bool(list_rows_for(sk.get(cls, n) if cls else n, rag.onto))})
+    for item in rag._offer():
+        match = rag.catalog.find(item["name"])
+        out.append({"name": item["name"], "price": item["price"], "weight": item["weight"],
+                    "ingredients": item["ingredients"],
+                    "has_allergens": any(p.allergens is not None for p in match.exact + match.partial)})
     return sorted(out, key=lambda x: x["name"])
 
 
@@ -159,23 +110,17 @@ def ask(body: AskBody):
     def stream():
         t0 = time.perf_counter()
         try:
-            search_q = question
-            # doplňujúca otázka bez pojmu ("A z čoho je?") -> hľadať spolu s predchádzajúcou otázkou (bez volania LLM)
-            if body.history and not rag.onto.find_concepts(question):
-                prev = next((m["content"] for m in reversed(body.history) if m.get("role") == "user"), "")
-                search_q = f"{prev} {question}".strip()
-
             yield sse("stage", {"stage": "retrieve"})
-            concepts, hits = rag.retrieve(search_q)
-            msgs, onto_ctx = rag.build_messages(question, concepts, hits, body.history)
-            neigh = sorted(rag.onto.neighbours(concepts, depth=1) - set(concepts))
+            plan = rag.prepare(question, body.history)
+            concepts, hits = plan.concepts, plan.sources
+            neigh = sorted(rag.onto.neighbours(concepts) - set(concepts))
             yield sse("concepts", {"concepts": concepts, "neighbours": neigh,
                                    "sk": {c: rag.onto.labels_sk.get(c, "") for c in concepts + neigh}})
             sem = set(rag._sem_facts)
-            yield sse("facts", {"facts": [{"text": f, "semantic": f in sem} for f in onto_ctx.splitlines()
+            yield sse("facts", {"facts": [{"text": f, "semantic": f in sem} for f in plan.facts.splitlines()
                                           if f != "(žiadne)"]})
             yield sse("sources", {"sources": [
-                {"source": h.source, "page": h.page, "text": h.text, "rrf": round(h.score, 4),
+                {"source": h.source, "page": h.page, "text": h.text,
                  "cos": round(h.cosine, 3), "bm25": round(h.bm25, 2), "ranks": h.ranks, "concepts": h.concepts}
                 for h in hits]})
             t_ret = time.perf_counter() - t0
@@ -186,10 +131,15 @@ def ask(body: AskBody):
 
             def generate():
                 try:
-                    with llm_lock:
-                        for part in chat(msgs, stream=True):
-                            parts.put(("token", part))
-                except Exception as e:  # noqa: BLE001
+                    if plan.messages:
+                        with llm_lock:
+                            for part in chat(plan.messages, stream=True):
+                                parts.put(("token", part))
+                        if plan.appendix:                    # presné údaje pod odpoveďou modelu
+                            parts.put(("token", "\n\n" + plan.appendix))
+                    else:
+                        parts.put(("token", plan.text))
+                except Exception as e:  
                     parts.put(("error", e))
                 parts.put(("end", None))
 
@@ -211,11 +161,10 @@ def ask(body: AskBody):
                     yield sse("token", {"t": part})
             t_end = time.perf_counter()
             gen_s = (t_end - t_first) if t_first else 0
-            yield sse("done", {"total_s": round(t_end - t0, 1), "retrieve_s": round(t_ret, 1),
-                               "first_token_s": round((t_first or t_end) - t0, 1),
-                               "tokens": n_tok, "tok_per_s": round(n_tok / gen_s, 1) if gen_s else 0,
-                               "model": LLM_MODEL})
-        except Exception as e:  # noqa: BLE001
+            yield sse("done", {"total_s": round(t_end - t0, 1),
+                               "tok_per_s": round(n_tok / gen_s, 1) if gen_s else 0,
+                               "model": LLM_NAME if plan.messages else "bez jazykového modelu"})
+        except Exception as e:  
             yield sse("error", {"message": str(e)})
 
     return StreamingResponse(stream(), media_type="text/event-stream",
@@ -255,25 +204,6 @@ def concept(name: str):
             "docs": concept_docs(name)}
 
 
-@app.get("/api/sparql/presets")
-def sparql_presets():
-    return SPARQL_PRESETS
-
-
-class SparqlBody(BaseModel):
-    query: str
-
-
-@app.post("/api/sparql")
-def sparql(body: SparqlBody):
-    try:
-        return run_sparql(body.query)
-    except HTTPException:
-        raise
-    except Exception as e:  
-        raise HTTPException(400, f"Chyba v dotaze: {e}")
-
-
 @app.get("/api/docs")
 def docs():
     out = []
@@ -294,15 +224,11 @@ def pdf(name: str):
     return FileResponse(allowed[name], media_type="application/pdf" if name.endswith(".pdf") else None)
 
 
-@app.get("/api/eval")
-def eval_results():
-    files = {}
-    for f in sorted((ROOT / "eval").glob("*.md")):
-        files[f.name] = f.read_text(encoding="utf-8")
-    return files
-
-
 if __name__ == "__main__":
+    import socket
     import uvicorn
-    print("RAG Cukráreň beží na http://localhost:8000")
-    uvicorn.run(app, host="127.0.0.1", port=8000, log_level="warning")
+
+    with socket.socket() as probe:
+        if probe.connect_ex(("127.0.0.1", PORT)) == 0:
+            sys.exit(f"Port {PORT} je obsadený (aplikácia už beží?). Zastavenie: ./stop.sh")
+    uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning", timeout_graceful_shutdown=5)

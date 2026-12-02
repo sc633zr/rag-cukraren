@@ -1,22 +1,13 @@
-"""Jednoduchý BM25 (vyhľadávanie podľa kľúčových slov) bez externých knižníc.
-
-Vektorové vyhľadávanie zle nachádza presné názvy (napr. "bábovka", "krémeš", kódy výrobkov),
-preto ho kombinujeme s BM25 (odporúčanie z článku Databricks: hybrid search).
-"""
-from __future__ import annotations
-
 import math
-import re
-import unicodedata
 from collections import Counter
 
-STEM_LEN = 5  # hrubý "stemmer" pre slovenčinu: bábovka/bábovky/bábovku -> "babov"
+from text import words
+
+STEM_LEN = 5      # slová sa skracujú na spoločný začiatok (torta, torty, tortu)
 
 
 def tokenize(text: str) -> list[str]:
-    text = unicodedata.normalize("NFKD", text.lower())
-    text = "".join(c for c in text if not unicodedata.combining(c))  # odstránenie diakritiky
-    return [t[:STEM_LEN] for t in re.findall(r"[a-z0-9]+", text) if len(t) >= 3]
+    return [w[:STEM_LEN] for w in words(text) if len(w) >= 3]
 
 
 class BM25:
@@ -27,6 +18,7 @@ class BM25:
         self.avg = sum(self.lens) / max(len(self.lens), 1)
         df = Counter(t for tf in self.tfs for t in tf)
         n = len(docs)
+        # váha slova: čím v menej úryvkoch je, tým väčšia (vzácne slovo je dôležitejšie)
         self.idf = {t: math.log(1 + (n - f + 0.5) / (f + 0.5)) for t, f in df.items()}
 
     def scores(self, query: str) -> list[float]:
@@ -37,6 +29,8 @@ class BM25:
             for t in q:
                 if t in tf:
                     f = tf[t]
+                    # body za slovo = váha slova × početnosť v úryvku (čoraz menší prínos pri opakovaní,
+                    # dlhší úryvok ako priemer sa penalizuje)
                     s += self.idf[t] * f * (self.k1 + 1) / (f + self.k1 * (1 - self.b + self.b * ln / self.avg))
             out.append(s)
         return out

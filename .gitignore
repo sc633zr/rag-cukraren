@@ -10,3 +10,6 @@ dokumentacia/*.log
 dokumentacia/*.out
 dokumentacia/*.toc
 dokumentacia/*_tmp.pdf
+
+# lokálne modely
+models/

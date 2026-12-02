@@ -1,12 +1,3 @@
-"""Načítanie OWL ontológie Cukráreň a jej prevod na fakty a graf.
-
-Ontológia sa v RAG používa na dvoch miestach:
-  1. pri indexovaní: každý chunk z PDF sa označí pojmami z ontológie, ktoré obsahuje,
-  2. pri otázke: pojmy nájdené v otázke sa rozšíria o susedov v ontológii a ich fakty
-     (napr. Tiramisu -> je Dessert -> hasIngredient DairyProduct) sa pridajú do promptu.
-"""
-from __future__ import annotations
-
 import json
 import re
 from dataclasses import dataclass, field
@@ -15,7 +6,6 @@ import networkx as nx
 import rdflib
 from rdflib import OWL, RDF, RDFS, BNode, Literal, URIRef
 from rdflib.collection import Collection
-
 from config import LABELS_SK_FILE, ONTOLOGY_FILE, SYNONYMS_FILE
 
 
@@ -29,24 +19,19 @@ class Ontology:
     graph: nx.MultiDiGraph = field(default_factory=nx.MultiDiGraph)
     facts: dict[str, list[str]] = field(default_factory=dict)  # pojem -> vety o ňom
     patterns: dict[str, re.Pattern] = field(default_factory=dict)  # pojem -> regex na hľadanie v texte
-    rdf: object = None          # pôvodný rdflib graf (pre SPARQL dotazy)
     labels_sk: dict = field(default_factory=dict)
 
-    # ------------------------------------------------------------------ hľadanie
+
     def find_concepts(self, text: str) -> list[str]:
         """Vráti pojmy ontológie, ktoré sa vyskytujú v texte."""
         return [c for c, p in self.patterns.items() if p.search(text)]
 
-    def neighbours(self, concepts: list[str], depth: int = 1) -> set[str]:
+    def neighbours(self, concepts: list[str]) -> set[str]:
+        """Pojmy a všetky uzly s nimi priamo spojené."""
         out = set(concepts)
-        frontier = set(concepts)
-        for _ in range(depth):
-            nxt = set()
-            for c in frontier:
-                if c in self.graph:
-                    nxt |= set(self.graph.successors(c)) | set(self.graph.predecessors(c))
-            out |= nxt
-            frontier = nxt
+        for c in concepts:
+            if c in self.graph:
+                out |= set(self.graph.successors(c)) | set(self.graph.predecessors(c))
         return out
 
     def context_for(self, concepts: list[str]) -> str:
@@ -63,7 +48,6 @@ class Ontology:
 def load_ontology(path=ONTOLOGY_FILE) -> Ontology:
     g = rdflib.Graph().parse(str(path))
     onto = Ontology()
-    onto.rdf = g
 
     def label(node) -> str:
         if isinstance(node, Literal):
@@ -129,7 +113,7 @@ def load_ontology(path=ONTOLOGY_FILE) -> Ontology:
         if isinstance(s, URIRef):
             handle_class_expr(label(s), o)
 
-    # --- vlastnosti: domain / range
+    
     for p in g.subjects(RDF.type, OWL.ObjectProperty):
         d, r = g.value(p, RDFS.domain), g.value(p, RDFS.range)
         if isinstance(d, URIRef) and isinstance(r, URIRef):
@@ -172,11 +156,3 @@ def load_ontology(path=ONTOLOGY_FILE) -> Ontology:
         alt = "|".join(sorted(alts, key=len, reverse=True))
         onto.patterns[node] = re.compile(rf"\b(?:{alt})\w*", re.IGNORECASE)
     return onto
-
-
-if __name__ == "__main__":
-    o = load_ontology()
-    print(f"uzly: {o.graph.number_of_nodes()}, hrany: {o.graph.number_of_edges()}")
-    for c in ("Tiramisu", "Order"):
-        print(f"\n--- {c}\n" + o.context_for([c]))
-    print("\nnájdené:", o.find_concepts("Aké suroviny treba na tiramisu a čokoládovú tortu?"))

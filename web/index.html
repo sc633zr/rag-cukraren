@@ -53,14 +53,12 @@ h2{font-size:17px;margin:0 0 10px;color:var(--choc)} h3{font-size:14px;margin:0 
 .cite.onto{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
 .msgfoot{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12px;color:var(--muted);flex-wrap:wrap}
 .msgfoot button{border:1px solid var(--line);background:var(--panel);border-radius:8px;cursor:pointer;padding:2px 8px;color:var(--ink)}
-.msgfoot button.sel{background:var(--mint-soft);border-color:var(--mint)}
 details.why{margin-top:8px;font-size:13px;color:var(--muted)}
 details.why summary{cursor:pointer;font-weight:600;color:var(--choc)}
 .typing span{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:var(--muted);animation:b 1.2s infinite}
 .typing span:nth-child(2){animation-delay:.15s}.typing span:nth-child(3){animation-delay:.3s}
 @keyframes b{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-4px)}}
 .welcome{margin:auto;text-align:center;max-width:560px;padding:20px}
-.welcome .big{font-size:46px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
 .chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 12px;cursor:pointer;font:inherit;font-size:13px;color:var(--ink)}
 .chip:hover{border-color:var(--accent);color:var(--accent)}
@@ -105,23 +103,13 @@ details.why summary{cursor:pointer;font-weight:600;color:var(--choc)}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 .side{padding:16px;overflow:auto}
 
-/* --- ontologia / docs / eval --- */
-.presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:16px}
-.preset{padding:14px;cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
-.preset:hover{border-color:var(--accent)} .preset .ic{font-size:22px}
+/* --- dokumenty --- */
 table{border-collapse:collapse;width:100%;font-size:13.5px}
 th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left} th{color:var(--muted);font-weight:600;background:var(--panel2)}
-.speed{display:inline-block;background:var(--mint-soft);color:var(--mint);padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:600}
-textarea.code{width:100%;min-height:130px;font-family:Consolas,monospace;font-size:13px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);color:var(--ink)}
 .docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
 .doc{padding:14px}
 .doc .nm{font-weight:600;color:var(--choc);word-break:break-all}
 .kv{display:flex;gap:12px;font-size:12.5px;color:var(--muted);margin:6px 0 10px}
-.md table{margin:10px 0} .md{line-height:1.55}
-.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:10px;margin:12px 0}
-.fbox{flex:1;min-width:150px;padding:12px;border-radius:12px;background:var(--panel2);font-size:13px}
-.fbox b{display:block;color:var(--choc);margin-bottom:4px}
-.farrow{align-self:center;color:var(--caramel);font-size:20px}
 /* --- režim pre zákazníka (bez technických detailov) / technický režim (body.tech) --- */
 body:not(.tech) .tech{display:none!important}
 body:not(.tech) .chatgrid{grid-template-columns:minmax(0,860px);justify-content:center}
@@ -129,7 +117,7 @@ body:not(.tech) .cite.onto{display:none}
 .iconbtn.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 .menu{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
 .item{padding:18px;display:flex;flex-direction:column;gap:8px}
-.item .ic{font-size:40px}
+
 .item .nm{font-size:18px;font-weight:700;color:var(--choc);text-transform:capitalize}
 .item .pr{font-size:20px;font-weight:700;color:var(--accent)}
 .item .ing{font-size:13px;color:var(--muted)}
@@ -183,7 +171,6 @@ h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:.01em} h2{font-siz
 .cite{border-radius:999px;font-size:11.5px;padding:1px 9px}
 details.why summary{font-family:var(--font);font-weight:500;font-size:12.5px;color:var(--muted)}
 .msgfoot button{border-radius:999px;padding:2px 10px;font-size:11.5px;background:transparent;color:var(--muted)}
-.msgfoot button.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 
 /* ponuka */
 .menuwrap{max-width:780px;margin:24px auto 40px;text-align:center}
@@ -210,9 +197,7 @@ details.why summary{font-family:var(--font);font-weight:500;font-size:12.5px;col
     <button data-tab="chat" class="active">Opýtajte sa</button>
     <button data-tab="menu">Ponuka</button>
     <button data-tab="graf" class="tech">Graf ontológie</button>
-    <button data-tab="onto" class="tech">Okamžité odpovede</button>
     <button data-tab="docs" class="tech">Dokumenty</button>
-    <button data-tab="eval" class="tech">Hodnotenie</button>
   </nav>
   <div class="spacer"></div>
   <span id="st-ollama" class="pill tech">Ollama …</span>
@@ -289,27 +274,6 @@ details.why summary{font-family:var(--font);font-weight:500;font-size:12.5px;col
   </div>
 </section>
 
-<!-- ================= ONTOLÓGIA / SPARQL ================= -->
-<section class="tab" id="tab-onto">
-  <div class="card" style="padding:18px;margin-bottom:16px">
-    <h2>Okamžité odpovede z ontológie (SPARQL, bez LLM)</h2>
-    <div class="muted small" style="margin-bottom:12px">Štruktúrované otázky (ceny, kto čo pripravuje, suroviny) sa dajú
-      zodpovedať priamo dotazom do OWL ontológie – za milisekundy, presne a bez halucinácií. LLM je potrebné až pre
-      otázky, na ktoré treba text z dokumentov.</div>
-    <div class="presets" id="presets"></div>
-    <div id="sparqlOut"></div>
-  </div>
-  <div class="card" style="padding:18px">
-    <h3>Vlastný SPARQL dotaz</h3>
-    <textarea class="code" id="sparqlQ">SELECT ?produkt ?cena WHERE {
-  ?i ?p ?cena . ?p rdfs:label "hasPrice" . ?i rdfs:label ?produkt .
-}</textarea>
-    <div style="margin-top:8px"><button class="btn" id="sparqlRun">Spustiť</button>
-      <span class="muted small">Prefixy rdfs:, owl:, rdf: sú doplnené automaticky. Povolené sú len SELECT.</span></div>
-    <div id="sparqlOut2" style="margin-top:12px"></div>
-  </div>
-</section>
-
 <!-- ================= DOKUMENTY ================= -->
 <section class="tab" id="tab-docs">
   <h2>Dokumenty v indexe</h2>
@@ -318,23 +282,12 @@ details.why summary{font-family:var(--font);font-weight:500;font-size:12.5px;col
   <div class="docs" id="docList"></div>
 </section>
 
-<!-- ================= HODNOTENIE ================= -->
-<section class="tab" id="tab-eval">
-  <div class="card" style="padding:18px">
-    <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
-      <h2 style="margin:0">Hodnotenie</h2>
-      <select id="evalSel" class="iconbtn"></select>
-    </div>
-    <div class="md" id="evalBody"></div>
-  </div>
-</section>
-
 </main>
 
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const state = {history: [], lastConcepts: new Set(), busy: false, info: null};
+const state = {history: [], lastConcepts: new Set(), busy: false};
 
 /* ---------- téma ---------- */
 function setTheme(t){ document.documentElement.dataset.theme = t; try{localStorage.setItem("theme", t)}catch(e){} if(net) styleGraph(); }
@@ -349,9 +302,7 @@ function showTab(name){
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x.id === "tab-" + name));
   if (name === "menu") loadMenu();
   if (name === "graf") initGraph();
-  if (name === "onto") initPresets();
   if (name === "docs") loadDocs();
-  if (name === "eval") loadEval();
 }
 
 /* ---------- technický režim (pre učiteľa) ---------- */
@@ -379,10 +330,10 @@ async function loadMenu(){
 /* ---------- info ---------- */
 async function loadInfo(){
   try{
-    const i = await (await fetch("/api/info")).json(); state.info = i;
+    const i = await (await fetch("/api/info")).json();
     $("#st-ollama").textContent = i.ollama ? "● Ollama beží" : "● Ollama nebeží";
     $("#st-ollama").className = "pill " + (i.ollama ? "ok" : "bad");
-    $("#st-models").textContent = `${i.llm} · ${i.embed}`;
+    $("#st-models").textContent = i.llm;
     $("#st-models").className = "pill " + (i.llm_ready && i.embed_ready ? "ok" : "bad");
     $("#suggest").innerHTML = i.suggested.map(q => `<button class="chip">${esc(q)}</button>`).join("");
     $("#suggest").querySelectorAll(".chip").forEach(c => c.onclick = () => ask(c.textContent));
@@ -507,8 +458,8 @@ function showSources(src){
   $("#pSources").innerHTML = `<div class="sect"><h3>Nájdené úryvky z dokumentov <span class="muted small">(top ${src.length})</span></h3>
     ${src.length ? src.map((s, i) => `<div class="src"><div class="top"><span class="name">${i+1}. ${esc(s.source)} · s. ${s.page}</span>
       <a class="cite" target="_blank" href="/api/pdf/${encodeURIComponent(s.source)}#page=${s.page}">otvoriť</a></div>
-      <div class="bars"><span>vektor</span><div class="bar v"><i style="width:${Math.max(0,s.cos)*100}%"></i></div><span>${s.cos.toFixed(2)}</span>
-        <span>BM25</span><div class="bar k"><i style="width:${s.bm25/maxB*100}%"></i></div><span>${s.bm25.toFixed(1)}</span></div>
+      ${s.ranks && s.ranks["katalóg"] ? '<div class="muted small">položka katalógu výrobkov</div>' : `<div class="bars"><span>vektor</span><div class="bar v"><i style="width:${Math.max(0,s.cos)*100}%"></i></div><span>${s.cos.toFixed(2)}</span>
+        <span>BM25</span><div class="bar k"><i style="width:${s.bm25/maxB*100}%"></i></div><span>${s.bm25.toFixed(1)}</span></div>`}
       <div class="snip" onclick="this.classList.toggle('open')">${esc(s.text)}</div></div>`).join("")
       : '<div class="muted small">nenašli sa relevantné úryvky</div>'}</div>`;
 }
@@ -570,26 +521,6 @@ async function showNode(id){
     <button class="btn" style="margin-top:8px" onclick="showTab('chat');ask('Čo vieš o pojme ${esc(d.sk || d.name)}?')">Opýtať sa na tento pojem</button>`;
 }
 
-/* ---------- SPARQL ---------- */
-let presetsLoaded = false;
-async function initPresets(){
-  if (presetsLoaded) return; presetsLoaded = true;
-  const ps = await (await fetch("/api/sparql/presets")).json();
-  $("#presets").innerHTML = ps.map(p => `<button class="card preset" data-id="${p.id}"><div class="ic">${p.icon}</div><b>${esc(p.title)}</b></button>`).join("");
-  $("#presets").querySelectorAll(".preset").forEach(b => b.onclick = () => { const p = ps.find(x => x.id === b.dataset.id);
-    $("#sparqlQ").value = p.query; runSparql(p.query, "#sparqlOut", p.title); });
-  $("#sparqlRun").onclick = () => runSparql($("#sparqlQ").value, "#sparqlOut2", "Vlastný dotaz");
-}
-async function runSparql(q, target, title){
-  const out = $(target); out.innerHTML = '<div class="muted">…</div>';
-  const r = await fetch("/api/sparql", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({query:q})});
-  const d = await r.json();
-  if (!r.ok){ out.innerHTML = `<div class="pill bad">${esc(d.detail)}</div>`; return; }
-  out.innerHTML = `<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><h3 style="margin:0">${esc(title)}</h3>
-    <span class="speed">${d.ms} ms · ${d.rows.length} riadkov · bez LLM</span></div>
-    <table><tr>${d.vars.map(v => `<th>${esc(v)}</th>`).join("")}</tr>${d.rows.map(r => `<tr>${r.map(c => `<td>${esc(c) || '<span class="muted">–</span>'}</td>`).join("")}</tr>`).join("")}</table>`;
-}
-
 /* ---------- dokumenty ---------- */
 async function loadDocs(){
   const ds = await (await fetch("/api/docs")).json();
@@ -597,16 +528,6 @@ async function loadDocs(){
     <div class="kv"><span>${d.pages} str.</span><span>${d.chunks} úryvkov</span><span>${d.size_kb} kB</span></div>
     <div>${d.concepts.map(c => `<span class="cchip nb" onclick="showTab('graf');setTimeout(()=>focusNode('${esc(c)}'),300)">${esc(c)}</span>`).join("")}</div>
     <a class="cite" target="_blank" href="/api/pdf/${encodeURIComponent(d.name)}">otvoriť</a></div>`).join("");
-}
-
-/* ---------- hodnotenie ---------- */
-let evalFiles = null;
-async function loadEval(){
-  if (!evalFiles){ evalFiles = await (await fetch("/api/eval")).json();
-    const names = Object.keys(evalFiles); const pref = names.find(n => n.startsWith("retrieval")) || names[0];
-    $("#evalSel").innerHTML = names.map(n => `<option ${n === pref ? "selected" : ""}>${esc(n)}</option>`).join("");
-    $("#evalSel").onchange = () => $("#evalBody").innerHTML = marked.parse(evalFiles[$("#evalSel").value]); }
-  $("#evalBody").innerHTML = marked.parse(evalFiles[$("#evalSel").value] || "");
 }
 
 loadInfo();

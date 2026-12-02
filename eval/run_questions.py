@@ -1,15 +1,11 @@
-"""Testovacie otázky pre RAG Cukráreň -> eval/vysledky.md
-
-Spustenie:  .venv\\Scripts\\python eval\\run_questions.py
-"""
 import sys
 import time
 from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-from config import LLM_MODEL  # noqa: E402
-from rag import RAG  # noqa: E402
+from config import LLM_MODEL
+from rag import RAG
 
 QUESTIONS = [
     # (kategória, otázka, dokumenty so správnou odpoveďou – pre hodnotenie vyhľadávania; [] = odpoveď je v ontológii / nikde)
@@ -44,19 +40,20 @@ QUESTIONS = [
     ("alergény", "Aké alergény má orechová plnka?", ["sk_iCukraren_zlozenie_a_alergeny.pdf"]),
 ]
 # Ceny sa berú iba z ontológie (hasPrice); produkt bez ceny v ontológii = nie je v ponuke.
-# Alergény sa berú z tabuľky v sk_iCukraren_zlozenie_a_alergeny.pdf (src/ingest.py).
+# Zloženie a alergény sa berú z katalógu výrobkov zostaveného z dokumentov (src/catalog.py).
 
 
 def main():
     rag = RAG()
     out = Path(__file__).parent / "vysledky.md"
-    lines = [f"# Výsledky testovacích otázok\n",
+    lines = ["# Výsledky testovacích otázok\n",
              f"Model: `{LLM_MODEL}` · {datetime.now():%Y-%m-%d %H:%M} · chunkov v indexe: {len(rag.chunks)}\n"]
     for n, (cat, q, _expected) in enumerate(QUESTIONS, 1):
         t0 = time.time()
         try:
-            answer, concepts, hits, _ = rag.ask(q)
-        except Exception as e:  # noqa: BLE001
+            answer, plan = rag.ask(q)
+            concepts, hits = plan.concepts, plan.sources
+        except Exception as e: 
             answer, concepts, hits = f"CHYBA: {e}", [], []
         dt = time.time() - t0
         src = "; ".join(f"{h.source} s.{h.page} ({h.score:.2f})" for h in hits)
@@ -65,7 +62,7 @@ def main():
                   f"- nájdené zdroje: {src or '—'}",
                   f"- čas: {dt:.0f} s\n",
                   answer.strip() + "\n"]
-        out.write_text("\n".join(lines), encoding="utf-8")  # priebežne ukladať
+        out.write_text("\n".join(lines), encoding="utf-8")  
         print(f"{n}/{len(QUESTIONS)} hotovo ({dt:.0f} s)", flush=True)
     print("Uložené:", out)
 
